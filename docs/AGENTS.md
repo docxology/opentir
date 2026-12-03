@@ -24,7 +24,8 @@
 ## How docs here are maintained
 
 Use [the documentation index](README.md) for the maintained local workflow,
-method, and technical note. Preserve earlier analyses as historical artifacts.
+method, and technical note. See [the archive guide](archive/AGENTS.md) when
+updating navigation around historical records.
 
 ## Known issues
 
