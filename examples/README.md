@@ -1,8 +1,10 @@
-# examples/
+# Opentir example scripts
 
-Example scripts/demos.
+- [Basic API use](basic_usage.py) shows how to build and inspect a workspace
+  from GitHub repositories.
+- [Advanced statistical analysis](advanced_statistical_analysis.py) reads saved
+  multi-repository analyses and writes `advanced_analysis_results/`. It also
+  runs as part of `./run.sh --advanced-stats`.
 
-Contents: advanced_statistical_analysis.py, basic_usage.py, cli_usage.md
-
-`advanced_statistical_analysis.py` writes `advanced_analysis_results/` and is
-also reachable via `./run.sh --advanced-stats`. Parent: `../README.md`.
+Use the [local walkthrough](../docs/local-analysis.md) to run the CLI offline
+on the checked-in inventory fixture.

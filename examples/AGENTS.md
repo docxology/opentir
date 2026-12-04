@@ -1,16 +1,12 @@
-# AGENTS.md — `opentir/examples`
+# Maintaining Opentir example scripts
 
-> Repository-wide policy for template projects is maintained in the template repository, not restated here.
+Keep [basic_usage.py](basic_usage.py) aligned with the orchestration API in
+[src/main.py](../src/main.py).
 
-## What this is
+For [advanced statistics](advanced_statistical_analysis.py), use a workspace
+with saved multi-repository analysis and keep generated
+`advanced_analysis_results/` out of commits. Check the [root launcher](../run.sh)
+when changing the script's inputs or invocation.
 
-Runnable examples: `basic_usage.py` (minimal API walkthrough),
-`advanced_statistical_analysis.py` (ANOVA/PCA/clustering over analysis data;
-invoked by `./run.sh --advanced-stats`, writes `advanced_analysis_results/`),
-and `cli_usage.md` (documented CLI walkthroughs).
-
-## Layout (verified by direct listing, 2026-08-29)
-
-```
-advanced_statistical_analysis.py, basic_usage.py, cli_usage.md
-```
+Use the [local walkthrough](../docs/local-analysis.md) to verify the current
+CLI against the checked-in fixture.
