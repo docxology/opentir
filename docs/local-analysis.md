@@ -11,7 +11,7 @@ Run them from the repository root:
   work="$root/output/local-analysis"
   mkdir -p "$work"
   cd "$work"
-  unset GITHUB_TOKEN
+  unset GITHUB_TOKEN LOG_FORMAT
   export BASE_DIR="$work"
 
   "$root/.venv/bin/opentir" analyze \

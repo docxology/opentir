@@ -21,6 +21,21 @@ checkouts and writes outputs.
 | `fetch-repos`, `clone-all`, `build-complete` | These use GitHub metadata or repository transport to assemble inputs. Cloning and the complete workflow can write local checkouts. Use the configured destinations and account for provider rate limits. |
 | `cleanup` | Requests confirmation before deleting selected local checkouts. `--keep-popular` affects the keep selection. Check the configured repository location before running it. |
 
+## Checkout wrappers
+
+[`./run.sh`](../../run.sh) runs `multi-analysis` with the checkout’s frozen
+environment. `--skip-deps` skips the dependency sync, `--force-reanalysis`
+forwards the force flag, and `--advanced-stats` also runs the statistical
+analysis example. The wrapper creates cache directories and writes analysis
+reports through the underlying commands.
+
+[`python main.py`](../../main.py) expects existing checkouts under `repos/`.
+It reads the workspace status with
+[`OpentirOrchestrator`](../../src/main.py) and calls
+[`MultiRepositoryAnalyzer`](../../src/multi_repo_analyzer.py) to reuse or
+generate analysis, visualizations, reports and cross-repository summaries.
+The complete GitHub-backed workflow is a separate CLI operation.
+
 ## Python integration
 
 The [package initializer](../../src/__init__.py) exposes these classes.
