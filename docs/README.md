@@ -1,6 +1,7 @@
 # Opentir documentation
 
 - [Setup and configuration](setup.md) for installing the package and routing outputs.
+- [API and integration index](api/README.md) for CLI, Python and external boundaries.
 - [Local analysis and offline documentation](local-analysis.md) for the CLI
   workflow and its output files.
 - [Worked examples](examples/README.md) for the checked-in analyzer fixture.
