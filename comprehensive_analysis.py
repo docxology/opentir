@@ -43,12 +43,20 @@ class ComprehensiveAnalyzer:
                 with open(analysis_file, 'r') as f:
                     data = json.load(f)
                 
+                metrics = data.get('metrics', {})
+                complexity_score = data.get('complexity_score')
+                if complexity_score is None:
+                    complexity_score = metrics.get(
+                        'total_complexity',
+                        metrics.get('average_file_complexity', 0.0)
+                    )
+
                 repo_data = {
                     'repository': data.get('repo_name', ''),
                     'total_files': data.get('total_files', 0),
                     'total_lines': data.get('total_lines', 0),
                     'element_count': data.get('element_count', 0),
-                    'complexity_score': data.get('complexity_score', 1.0)
+                    'complexity_score': complexity_score
                 }
                 
                 languages = data.get('languages', {})

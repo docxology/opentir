@@ -29,11 +29,11 @@ from sklearn.cluster import KMeans
 import warnings
 import json
 
-# Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+# Add the repository root so the src package resolves when run as a script
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from code_analyzer import CodeAnalyzer
-from utils import Logger
+from src.code_analyzer import CodeAnalyzer
+from src.utils import Logger
 
 warnings.filterwarnings('ignore')
 
@@ -893,7 +893,341 @@ class AdvancedCodeStatistics:
         
         self.logger.info(f"Created {len(viz_files)} visualizations")
         return viz_files
-    
+
+    def generate_comprehensive_report(
+        self,
+        df: pd.DataFrame,
+        stats_results: Dict[str, Any],
+        viz_files: Dict[str, str]
+    ) -> Path:
+        """Write a Markdown report summarizing the advanced analysis."""
+        from datetime import datetime
+
+        report_dir = self.output_dir / "reports"
+        report_dir.mkdir(exist_ok=True)
+        report_path = report_dir / "comprehensive_report.md"
+
+        lines = [
+            "# Advanced Statistical Analysis Report",
+            "",
+            f"Generated: {datetime.now().isoformat(timespec='seconds')}",
+            "",
+            "## Overview",
+            "",
+            f"- Files analyzed: {len(df):,}",
+            f"- Repositories: {df['repository'].nunique() if 'repository' in df.columns else 0}",
+            f"- Languages: {df['language'].nunique() if 'language' in df.columns else 0}",
+            "",
+            "## Key Statistics",
+            "",
+        ]
+
+        for label, column in [
+            ("Average complexity", "complexity_score"),
+            ("Average words per line", "avg_words_per_line"),
+            ("Average comment ratio", "comment_ratio"),
+        ]:
+            if column in df.columns and not df[column].empty:
+                value = df[column].mean()
+                if column == "comment_ratio":
+                    lines.append(f"- {label}: {value:.1%}")
+                else:
+                    lines.append(f"- {label}: {value:.2f}")
+            else:
+                lines.append(f"- {label}: n/a")
+
+        lines.extend(["", "## Statistical Tests", ""])
+
+        anova_tests = stats_results.get("anova_tests", {})
+        total_tests = 0
+        significant_tests = 0
+        for group in anova_tests.values() if isinstance(anova_tests, dict) else []:
+            if isinstance(group, dict):
+                for result in group.values():
+                    if isinstance(result, dict):
+                        total_tests += 1
+                        if result.get("significant"):
+                            significant_tests += 1
+        if total_tests:
+            lines.append(
+                f"- ANOVA tests: {total_tests} "
+                f"({significant_tests} significant at p < 0.05)"
+            )
+        else:
+            lines.append("- ANOVA tests: none")
+
+        pca = stats_results.get("pca_analysis", {})
+        variance = pca.get("explained_variance_ratio") if isinstance(pca, dict) else None
+        if isinstance(variance, (list, tuple)) and variance:
+            lines.append(f"- PCA variance explained: {variance[0]:.1%} (PC1)")
+
+        clustering = stats_results.get("clustering_analysis", {})
+        if isinstance(clustering, dict) and "optimal_k" in clustering:
+            lines.append(f"- Clustering: {clustering['optimal_k']} clusters")
+
+        lines.extend(["", "## Visualizations", ""])
+        rendered_viz = [name for name, path in sorted(viz_files.items()) if path]
+        if rendered_viz:
+            for name in rendered_viz:
+                lines.append(f"- {name}: `{viz_files[name]}`")
+        else:
+            lines.append("- None")
+
+        lines.extend([
+            "",
+            "## Data Exports",
+            "",
+            f"- Comprehensive metrics: `{self.output_dir / 'data_exports' / 'comprehensive_metrics.csv'}`",
+            f"- Statistical test results: `{self.output_dir / 'statistics' / 'statistical_test_results.json'}`",
+            "",
+        ])
+
+        report_path.write_text("\n".join(lines), encoding="utf-8")
+        self.logger.info(f"Comprehensive report saved to {report_path}")
+        return report_path
+
+    def _create_language_distribution_viz(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a bar chart of file counts by language."""
+        try:
+            if 'language' not in df.columns or df['language'].dropna().empty:
+                return ""
+            counts = df['language'].value_counts()
+            fig, ax = plt.subplots(figsize=(12, 8))
+            ax.bar(range(len(counts)), counts.values, alpha=0.7)
+            ax.set_xticks(range(len(counts)))
+            ax.set_xticklabels(counts.index, rotation=45, ha='right')
+            ax.set_ylabel('Files')
+            ax.set_title('Language Distribution')
+            ax.grid(True, axis='y', alpha=0.3)
+            plt.tight_layout()
+            out = viz_dir / "language_distribution.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Language distribution visualization failed: {e}")
+            return ""
+
+    def _create_size_complexity_viz(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a scatter plot of lines of code against complexity."""
+        try:
+            if df.empty or not {'lines_of_code', 'complexity_score'}.issubset(df.columns):
+                return ""
+            fig, ax = plt.subplots(figsize=(12, 8))
+            if 'language' in df.columns:
+                for language, group in df.groupby('language'):
+                    ax.scatter(
+                        group['lines_of_code'],
+                        group['complexity_score'],
+                        label=str(language),
+                        alpha=0.6,
+                    )
+                ax.legend()
+            else:
+                ax.scatter(df['lines_of_code'], df['complexity_score'], alpha=0.6)
+            ax.set_xlabel('Lines of Code')
+            ax.set_ylabel('Complexity Score')
+            ax.set_title('Size vs. Complexity')
+            ax.grid(True, alpha=0.3)
+            plt.tight_layout()
+            out = viz_dir / "size_complexity.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Size vs. complexity visualization failed: {e}")
+            return ""
+
+    def _create_text_stats_heatmap(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a correlation heatmap for text statistics."""
+        try:
+            text_columns = [
+                column for column in [
+                    'avg_words_per_line',
+                    'avg_chars_per_word',
+                    'word_to_punct_ratio',
+                    'number_to_punct_ratio',
+                    'comment_ratio',
+                    'bracket_density',
+                ] if column in df.columns
+            ]
+            if len(text_columns) < 2 or df.empty:
+                return ""
+            correlation = df[text_columns].corr()
+            fig, ax = plt.subplots(figsize=(10, 8))
+            sns.heatmap(correlation, annot=True, cmap='coolwarm', ax=ax)
+            ax.set_title('Text Statistics Correlations')
+            plt.tight_layout()
+            out = viz_dir / "text_stats_heatmap.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Text statistics heatmap failed: {e}")
+            return ""
+
+    def _create_correlation_matrix(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a correlation heatmap for numeric metrics."""
+        try:
+            numeric = df.select_dtypes(include=[np.number])
+            if numeric.shape[1] < 2 or numeric.empty:
+                return ""
+            correlation = numeric.corr()
+            fig, ax = plt.subplots(figsize=(12, 10))
+            sns.heatmap(correlation, annot=True, cmap='coolwarm', ax=ax)
+            ax.set_title('Metric Correlation Matrix')
+            plt.tight_layout()
+            out = viz_dir / "correlation_matrix.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Correlation matrix visualization failed: {e}")
+            return ""
+
+    def _create_repository_radar_chart(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a radar chart of per-repository metric profiles."""
+        try:
+            if 'repository' not in df.columns or df.empty:
+                return ""
+            metric_candidates = [
+                column for column in [
+                    'avg_words_per_line',
+                    'avg_chars_per_word',
+                    'comment_ratio',
+                    'bracket_density',
+                    'complexity_score',
+                    'lines_of_code',
+                ] if column in df.columns
+            ]
+            if len(metric_candidates) < 3:
+                return ""
+            top_repos = df.groupby('repository')[metric_candidates].mean().head(5)
+            if top_repos.empty:
+                return ""
+            normalized = top_repos.divide(top_repos.max().replace(0, 1), axis=1).fillna(0)
+            angles = np.linspace(0, 2 * np.pi, len(metric_candidates), endpoint=False).tolist()
+            angles += angles[:1]
+            fig, ax = plt.subplots(figsize=(10, 10), subplot_kw={'projection': 'polar'})
+            for repo_name, row in normalized.iterrows():
+                values = row.tolist()
+                values += values[:1]
+                ax.plot(angles, values, linewidth=2, label=str(repo_name))
+                ax.fill(angles, values, alpha=0.1)
+            ax.set_xticks(angles[:-1])
+            ax.set_xticklabels([m.replace('_', ' ').title() for m in metric_candidates])
+            ax.set_title('Repository Metric Profiles')
+            ax.legend(loc='upper right', bbox_to_anchor=(1.2, 1.1))
+            plt.tight_layout()
+            out = viz_dir / "repository_radar.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Repository radar chart failed: {e}")
+            return ""
+
+    def _create_complexity_analysis(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create complexity distribution and per-language box plots."""
+        try:
+            if 'complexity_score' not in df.columns or df['complexity_score'].dropna().empty:
+                return ""
+            fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+            axes[0].hist(
+                df['complexity_score'].dropna(),
+                bins=min(30, max(1, len(df))),
+                alpha=0.7,
+                edgecolor='black',
+            )
+            axes[0].set_xlabel('Complexity Score')
+            axes[0].set_ylabel('Frequency')
+            axes[0].set_title('Complexity Score Distribution')
+            axes[0].grid(True, alpha=0.3)
+            if 'language' in df.columns:
+                languages = df['language'].value_counts().head(10).index
+                data = [
+                    df[df['language'] == language]['complexity_score'].dropna().values
+                    for language in languages
+                ]
+                if any(len(values) for values in data):
+                    axes[1].boxplot(data)
+                    axes[1].set_xticks(range(1, len(languages) + 1))
+                    axes[1].set_xticklabels([str(l) for l in languages], rotation=45, ha='right')
+                    axes[1].set_ylabel('Complexity Score')
+                    axes[1].set_title('Complexity by Language')
+                    axes[1].grid(True, alpha=0.3)
+                else:
+                    axes[1].axis('off')
+            else:
+                axes[1].axis('off')
+            plt.tight_layout()
+            out = viz_dir / "complexity_analysis.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Complexity analysis visualization failed: {e}")
+            return ""
+
+    def _create_interactive_dashboard(self, df: pd.DataFrame, viz_dir: Path) -> str:
+        """Create a summary dashboard of the main metrics."""
+        try:
+            if df.empty:
+                return ""
+            fig, axes = plt.subplots(2, 2, figsize=(16, 12))
+            fig.suptitle('Analysis Dashboard', fontsize=16, fontweight='bold')
+
+            if 'language' in df.columns:
+                counts = df['language'].value_counts().head(10)
+                axes[0, 0].bar(range(len(counts)), counts.values, alpha=0.7)
+                axes[0, 0].set_xticks(range(len(counts)))
+                axes[0, 0].set_xticklabels(counts.index, rotation=45, ha='right')
+                axes[0, 0].set_title('Top Languages')
+            else:
+                axes[0, 0].axis('off')
+
+            if {'lines_of_code', 'complexity_score'}.issubset(df.columns):
+                axes[0, 1].scatter(
+                    df['lines_of_code'], df['complexity_score'], alpha=0.6
+                )
+                axes[0, 1].set_xlabel('Lines of Code')
+                axes[0, 1].set_ylabel('Complexity Score')
+                axes[0, 1].set_title('Size vs. Complexity')
+            else:
+                axes[0, 1].axis('off')
+
+            if 'repository' in df.columns:
+                per_repo = (
+                    df.groupby('repository').size().sort_values(ascending=False).head(10)
+                )
+                axes[1, 0].bar(range(len(per_repo)), per_repo.values, alpha=0.7)
+                axes[1, 0].set_xticks(range(len(per_repo)))
+                axes[1, 0].set_xticklabels(per_repo.index, rotation=45, ha='right')
+                axes[1, 0].set_title('Files per Repository')
+            else:
+                axes[1, 0].axis('off')
+
+            if 'comment_ratio' in df.columns:
+                axes[1, 1].hist(
+                    df['comment_ratio'].dropna(),
+                    bins=min(20, max(1, len(df))),
+                    alpha=0.7,
+                    edgecolor='black',
+                )
+                axes[1, 1].set_xlabel('Comment Ratio')
+                axes[1, 1].set_title('Comment Ratio Distribution')
+            else:
+                axes[1, 1].axis('off')
+
+            plt.tight_layout()
+            out = viz_dir / "analysis_dashboard.png"
+            plt.savefig(out, dpi=200, bbox_inches='tight')
+            plt.close(fig)
+            return str(out)
+        except Exception as e:
+            self.logger.warning(f"Interactive dashboard visualization failed: {e}")
+            return ""
+
     def _create_anova_visualization(self, stats_results: Dict[str, Any], viz_dir: Path) -> str:
         """Create visualizations for ANOVA results."""
         try:
