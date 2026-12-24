@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.main import OpentirOrchestrator
 from src.utils import Logger
-from src.config import config
+from src.config import config, SUPPORTED_FILE_EXTENSIONS
 
 logger = Logger("update_all_repos")
 
@@ -173,7 +173,7 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
     Checks:
     - Repository directory exists
     - Repository has valid git structure
-    - Repository has code files
+    - Repository has code files (a warning, not an error, when absent)
     - Repository size is reasonable
     
     Args:
@@ -191,11 +191,14 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
             "valid_count": 0,
             "invalid_count": 0,
             "total_size_mb": 0,
+            "no_code_count": 0,
+            "warnings": [],
             "errors": ["Repository directory does not exist"]
         }
     
     valid_repos = []
     invalid_repos = []
+    no_code_repos = []
     total_size = 0
     
     for repo_dir in repos_dir.iterdir():
@@ -205,6 +208,7 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
         repo_name = repo_dir.name
         is_valid = True
         errors = []
+        warnings = []
         
         # Check if directory exists and has content
         if not repo_dir.exists():
@@ -221,14 +225,15 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
             is_valid = False
             errors.append(f"Invalid git repository: {str(e)}")
         
-        # Check if repository has code files
-        code_files = list(repo_dir.rglob("*.py")) + list(repo_dir.rglob("*.java")) + \
-                     list(repo_dir.rglob("*.js")) + list(repo_dir.rglob("*.ts")) + \
-                     list(repo_dir.rglob("*.go"))
+        # Check if repository has any file the analyzer recognizes
+        code_files = [
+            f for f in repo_dir.rglob("*")
+            if f.is_file() and f.suffix.lower() in SUPPORTED_FILE_EXTENSIONS
+        ]
         
         if len(code_files) == 0:
-            is_valid = False
-            errors.append("No code files found")
+            warnings.append("No analyzable source files found")
+            no_code_repos.append(repo_name)
         
         # Calculate repository size
         try:
@@ -242,7 +247,8 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
             valid_repos.append({
                 "name": repo_name,
                 "size_mb": repo_size_mb,
-                "code_files": len(code_files)
+                "code_files": len(code_files),
+                "warnings": warnings
             })
         else:
             invalid_repos.append({
@@ -255,6 +261,8 @@ async def validate_all_repositories(orchestrator: OpentirOrchestrator) -> Dict[s
         "valid_count": len(valid_repos),
         "invalid_count": len(invalid_repos),
         "total_size_mb": total_size,
+        "no_code_count": len(no_code_repos),
+        "warnings": [f"{name}: No analyzable source files found" for name in no_code_repos],
         "valid_repos": valid_repos[:10],  # Sample of valid repos
         "invalid_repos": invalid_repos[:10],  # Sample of invalid repos
         "validation_method": "comprehensive_integrity_check"

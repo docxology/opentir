@@ -4,6 +4,7 @@ Handles git operations and local repository organization.
 """
 
 import os
+import json
 import shutil
 import asyncio
 from pathlib import Path
@@ -48,6 +49,60 @@ class RepositoryManager:
             FileUtils.ensure_directory(directory)
             
         self.logger.info("Repository structure created")
+
+    @property
+    def _metadata_index_path(self) -> Path:
+        """Path to the cached repository metadata index."""
+        return self.base_dir / config.cache_dir / "repository_metadata.json"
+
+    def _load_repository_metadata(self) -> Dict[str, Dict[str, Any]]:
+        """Load cached language/star/archived metadata keyed by repository name."""
+        try:
+            if self._metadata_index_path.exists():
+                with open(self._metadata_index_path) as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except (OSError, ValueError):
+            self.logger.debug("Could not read repository metadata index")
+        return {}
+
+    def _save_repository_metadata(self, repositories: List[RepositoryInfo]) -> None:
+        """Persist language/star/archived metadata for fast local organization."""
+        try:
+            metadata = {
+                repo.name: {
+                    "language": repo.language,
+                    "stars": repo.stars,
+                    "archived": repo.archived,
+                }
+                for repo in repositories
+            }
+            self._metadata_index_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._metadata_index_path, "w") as f:
+                json.dump(metadata, f, indent=2)
+        except (OSError, TypeError, AttributeError):
+            self.logger.debug("Could not persist repository metadata index")
+
+    def _build_existing_repo_entry(
+        self,
+        repo_name: str,
+        repo_path: Path,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Build an organization entry for an already-cloned repository."""
+        metadata = metadata or {}
+        language = metadata.get("language") or self._detect_primary_language(repo_path)
+        return {
+            "success": True,
+            "name": repo_name,
+            "action": "existing",
+            "path": str(repo_path),
+            "size_mb": self._get_repo_size_mb(repo_path),
+            "language": language or "Unknown",
+            "stars": metadata.get("stars") or 0,
+            "archived": bool(metadata.get("archived", False)),
+        }
     
     async def clone_all_repositories(self, force_update: bool = False) -> Dict[str, Any]:
         """
@@ -106,16 +161,15 @@ class RepositoryManager:
             self.logger.info("   Use --force flag if you want to check for new repositories from GitHub.")
             
             # Organize existing repositories
-            existing_results = []
-            for repo_name in local_status['local_repos']:
-                repo_path = self.repos_dir / "all_repos" / repo_name
-                existing_results.append({
-                    "success": True,
-                    "name": repo_name,
-                    "action": "existing",
-                    "path": str(repo_path),
-                    "size_mb": self._get_repo_size_mb(repo_path),
-                })
+            metadata_index = self._load_repository_metadata()
+            existing_results = [
+                self._build_existing_repo_entry(
+                    repo_name,
+                    self.repos_dir / "all_repos" / repo_name,
+                    metadata_index.get(repo_name),
+                )
+                for repo_name in local_status['local_repos']
+            ]
             
             await self._organize_repositories(existing_results)
             
@@ -142,6 +196,16 @@ class RepositoryManager:
             self.logger.error("No repositories found from GitHub API")
             return {"success": False, "repositories": []}
         
+        self._save_repository_metadata(repositories)
+        metadata_by_name = {
+            repo.name: {
+                "language": repo.language,
+                "stars": repo.stars,
+                "archived": repo.archived,
+            }
+            for repo in repositories
+        }
+        
         # Step 3: Compare local vs GitHub repositories
         repo_analysis = self._analyze_repository_status(repositories, local_status)
         
@@ -153,16 +217,14 @@ class RepositoryManager:
         if repo_analysis['missing_count'] == 0 and not force_update:
             self.logger.info("✅ All GitHub repositories already downloaded! No cloning needed.")
             # Still organize existing repositories
-            existing_results = []
-            for repo_name in repo_analysis['existing_repos']:
-                repo_path = self.repos_dir / "all_repos" / repo_name
-                existing_results.append({
-                    "success": True,
-                    "name": repo_name,
-                    "action": "existing",
-                    "path": str(repo_path),
-                    "size_mb": self._get_repo_size_mb(repo_path),
-                })
+            existing_results = [
+                self._build_existing_repo_entry(
+                    repo_name,
+                    self.repos_dir / "all_repos" / repo_name,
+                    metadata_by_name.get(repo_name),
+                )
+                for repo_name in repo_analysis['existing_repos']
+            ]
             
             await self._organize_repositories(existing_results)
             
@@ -220,13 +282,13 @@ class RepositoryManager:
             for repo_name in repo_analysis['existing_repos']:
                 repo_path = self.repos_dir / "all_repos" / repo_name
                 if repo_path.exists():
-                    all_successful.append({
-                        "success": True,
-                        "name": repo_name,
-                        "action": "existing",
-                        "path": str(repo_path),
-                        "size_mb": self._get_repo_size_mb(repo_path),
-                    })
+                    all_successful.append(
+                        self._build_existing_repo_entry(
+                            repo_name,
+                            repo_path,
+                            metadata_by_name.get(repo_name),
+                        )
+                    )
         
         # Organize repositories by categories
         await self._organize_repositories(all_successful)
@@ -319,6 +381,9 @@ class RepositoryManager:
                         "action": "skipped",
                         "path": str(repo_path),
                         "size_mb": self._get_repo_size_mb(repo_path),
+                        "language": repo_info.language,
+                        "stars": repo_info.stars,
+                        "archived": repo_info.archived,
                     }
             else:
                 self.logger.info(f"Cloning repository: {repo_info.name}")
@@ -371,7 +436,11 @@ class RepositoryManager:
         archived_repos = []
         
         for repo in successful_repos:
-            language = (repo.get("language") or "Unknown").lower()
+            language = repo.get("language")
+            if not language:
+                repo_path = Path(repo["path"])
+                language = self._detect_primary_language(repo_path) if repo_path.exists() else "Unknown"
+            language = (language or "Unknown").lower()
             if language not in language_groups:
                 language_groups[language] = []
             language_groups[language].append(repo)
@@ -521,13 +590,28 @@ class RepositoryManager:
         
         try:
             all_repos_dir = self.repos_dir / "all_repos"
+            popular_dir = self.repos_dir / "popular"
+            metadata_index = self._load_repository_metadata()
+            has_popularity_information = bool(metadata_index) or (
+                popular_dir.exists() and any(popular_dir.iterdir())
+            )
             
             for repo_dir in all_repos_dir.iterdir():
                 if repo_dir.is_dir() and not repo_dir.name.startswith('.'):
                     repo_size = self._get_repo_size_mb(repo_dir)
                     
-                    # Logic for cleanup (can be enhanced with more criteria)
-                    should_remove = not keep_popular or not (self.repos_dir / "popular" / repo_dir.name).exists()
+                    is_popular = (popular_dir / repo_dir.name).exists()
+                    if not is_popular and metadata_index:
+                        is_popular = (
+                            metadata_index.get(repo_dir.name, {}).get("stars") or 0
+                        ) > 1000
+                    
+                    if keep_popular:
+                        # Without popularity metadata, keep everything rather than
+                        # deleting repositories we cannot classify.
+                        should_remove = has_popularity_information and not is_popular
+                    else:
+                        should_remove = True
                     
                     if should_remove:
                         shutil.rmtree(repo_dir)

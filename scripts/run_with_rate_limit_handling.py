@@ -119,6 +119,10 @@ async def run_comprehensive_workflow_with_fallback(github_token=None, force_recl
                     "elements": metrics.total_code_elements
                 }
             }
+        
+        # The workflow failed: surface its failure instead of falling through
+        # to the fetch/clone retry or the misleading terminal error.
+        return results
     
     # If no repos and can fetch, try to update
     if can_fetch:

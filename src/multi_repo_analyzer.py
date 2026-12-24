@@ -280,6 +280,7 @@ class MultiRepositoryAnalyzer:
             analysis_file = individual_dir / f"{analysis.repo_name}_analysis.json"
             
             # Convert analysis to dict for JSON serialization
+            metrics = analysis.metrics or {}
             analysis_dict = {
                 "repo_name": analysis.repo_name,
                 "total_files": analysis.total_files,
@@ -288,6 +289,7 @@ class MultiRepositoryAnalyzer:
                 "element_count": len(analysis.all_elements),
                 "functionality_summary": analysis.functionality_summary,
                 "metrics": analysis.metrics,
+                "complexity_score": metrics.get("total_complexity", 0.0),
                 "elements_by_type": {
                     "functions": len([e for e in analysis.all_elements if e.type == "function"]),
                     "classes": len([e for e in analysis.all_elements if e.type == "class"]),
