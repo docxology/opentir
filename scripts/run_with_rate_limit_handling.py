@@ -90,7 +90,8 @@ async def run_comprehensive_workflow_with_fallback(github_token=None, force_recl
         results = await orchestrator.execute_complete_workflow(
             force_reclone=False,
             skip_analysis=False,
-            skip_docs=False
+            skip_docs=False,
+            skip_clone=True,
         )
         
         if results.get("success"):

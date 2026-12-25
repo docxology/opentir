@@ -592,24 +592,23 @@ class RepositoryManager:
             all_repos_dir = self.repos_dir / "all_repos"
             popular_dir = self.repos_dir / "popular"
             metadata_index = self._load_repository_metadata()
-            has_popularity_information = bool(metadata_index) or (
-                popular_dir.exists() and any(popular_dir.iterdir())
-            )
             
             for repo_dir in all_repos_dir.iterdir():
                 if repo_dir.is_dir() and not repo_dir.name.startswith('.'):
                     repo_size = self._get_repo_size_mb(repo_dir)
                     
-                    is_popular = (popular_dir / repo_dir.name).exists()
-                    if not is_popular and metadata_index:
-                        is_popular = (
-                            metadata_index.get(repo_dir.name, {}).get("stars") or 0
-                        ) > 1000
+                    in_popular_dir = (popular_dir / repo_dir.name).exists()
+                    metadata_entry = metadata_index.get(repo_dir.name)
+                    stars = (metadata_entry or {}).get("stars") or 0
+                    is_popular = in_popular_dir or stars > 1000
                     
                     if keep_popular:
-                        # Without popularity metadata, keep everything rather than
-                        # deleting repositories we cannot classify.
-                        should_remove = has_popularity_information and not is_popular
+                        # Popularity is evaluated per repository. Only remove a
+                        # repository when we have explicit metadata showing it is
+                        # not popular; repositories missing from a partial or
+                        # stale index are preserved.
+                        has_popularity_data = in_popular_dir or metadata_entry is not None
+                        should_remove = has_popularity_data and not is_popular
                     else:
                         should_remove = True
                     

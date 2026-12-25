@@ -4,6 +4,8 @@ import importlib.util
 import json
 from pathlib import Path
 
+import pandas as pd
+
 from src.code_analyzer import RepositoryAnalysis
 from src.multi_repo_analyzer import MultiRepositoryAnalyzer
 
@@ -73,3 +75,16 @@ def test_writer_emits_complexity_score(tmp_path):
         ).read_text(encoding="utf-8")
     )
     assert payload["complexity_score"] == 37
+
+
+def test_clustering_small_dataset_returns_error():
+    module = _load_comprehensive_analysis()
+    analyzer = module.ComprehensiveAnalyzer()
+    df = pd.DataFrame({
+        "lines": [10.0, 20.0, 30.0],
+        "complexity": [2.0, 4.0, 8.0],
+    })
+
+    result = analyzer.perform_clustering_analysis(df)
+
+    assert result == {"error": "Insufficient data for clustering"}

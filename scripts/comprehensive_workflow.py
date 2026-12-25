@@ -23,7 +23,8 @@ async def run_comprehensive_analysis(
     github_token: Optional[str] = None,
     base_dir: Optional[Path] = None,
     force_reclone: bool = False,
-    skip_docs: bool = False
+    skip_docs: bool = False,
+    local_only: bool = False
 ) -> dict:
     """
     Run comprehensive Palantir ecosystem analysis workflow.
@@ -41,6 +42,7 @@ async def run_comprehensive_analysis(
         base_dir: Base directory for workspace
         force_reclone: Force re-clone all repositories
         skip_docs: Skip documentation generation
+        local_only: Analyze already-cloned repositories without GitHub fetch/clone
         
     Returns:
         Dict containing comprehensive results from all steps
@@ -66,7 +68,8 @@ async def run_comprehensive_analysis(
         logger.info("\n📋 Step 1: Running complete workflow...")
         workflow_results = await orchestrator.execute_complete_workflow(
             force_reclone=force_reclone,
-            skip_docs=skip_docs
+            skip_docs=skip_docs,
+            skip_clone=local_only
         )
         results["workflow"] = workflow_results
         
@@ -200,6 +203,11 @@ def main():
         action="store_true",
         help="Skip documentation generation"
     )
+    parser.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Analyze already-cloned repositories without GitHub fetch/clone"
+    )
     
     args = parser.parse_args()
     
@@ -215,7 +223,8 @@ def main():
         github_token=github_token,
         base_dir=args.base_dir,
         force_reclone=args.force,
-        skip_docs=args.skip_docs
+        skip_docs=args.skip_docs,
+        local_only=args.local_only
     ))
     
     # Exit with appropriate code

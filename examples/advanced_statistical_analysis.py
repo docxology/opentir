@@ -205,7 +205,8 @@ class AdvancedCodeStatistics:
         # Save raw data
         df.to_csv(self.output_dir / "data_exports" / "comprehensive_metrics.csv", index=False)
         
-        self.logger.info(f"Collected metrics for {len(df)} files across {df['repository'].nunique()} repositories")
+        repo_count = df['repository'].nunique() if 'repository' in df.columns else 0
+        self.logger.info(f"Collected metrics for {len(df)} files across {repo_count} repositories")
         return df
     
     def perform_statistical_tests(self, df: pd.DataFrame) -> Dict[str, Any]:
@@ -962,8 +963,13 @@ class AdvancedCodeStatistics:
             lines.append(f"- PCA variance explained: {variance[0]:.1%} (PC1)")
 
         clustering = stats_results.get("clustering_analysis", {})
-        if isinstance(clustering, dict) and "optimal_k" in clustering:
-            lines.append(f"- Clustering: {clustering['optimal_k']} clusters")
+        cluster_count = None
+        if isinstance(clustering, dict):
+            cluster_count = clustering.get(
+                "optimal_clusters", clustering.get("optimal_k")
+            )
+        if cluster_count:
+            lines.append(f"- Clustering: {cluster_count} clusters")
 
         lines.extend(["", "## Visualizations", ""])
         rendered_viz = [name for name, path in sorted(viz_files.items()) if path]

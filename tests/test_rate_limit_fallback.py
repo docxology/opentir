@@ -75,3 +75,54 @@ def test_existing_repo_success_runs_analysis_once():
     assert result["success"] is True
     assert result["analysis"]["repositories"] == 1
     assert orchestrator.execute_complete_workflow.await_count == 1
+
+
+def test_exhausted_rate_limit_analyzes_small_local_collection_without_github(tmp_path):
+    script = _load_script()
+    from src.main import OpentirOrchestrator
+
+    repo_dir = tmp_path / "repos" / "all_repos" / "demo"
+    repo_dir.mkdir(parents=True)
+    (repo_dir / "app.py").write_text(
+        "def add(a, b):\n    return a + b\n", encoding="utf-8"
+    )
+
+    orchestrator = OpentirOrchestrator(base_dir=tmp_path, github_token="token")
+    orchestrator.github_client = Mock()
+    orchestrator.github_client.get_organization_info.side_effect = AssertionError(
+        "GitHub API must not be called in local-only mode"
+    )
+    orchestrator.github_client.get_all_repositories.side_effect = AssertionError(
+        "GitHub API must not be called in local-only mode"
+    )
+    orchestrator.repo_manager.clone_all_repositories = AsyncMock(
+        side_effect=AssertionError("clone must not be called in local-only mode")
+    )
+
+    metrics = Mock(
+        total_repositories=1,
+        total_files=1,
+        total_lines_of_code=2,
+        total_code_elements=1,
+    )
+    multi_analyzer = Mock()
+    multi_analyzer.analyze_all_repositories.return_value = metrics
+    multi_analyzer.generate_comprehensive_visualizations.return_value = []
+    multi_analyzer.generate_comprehensive_reports.return_value = []
+    multi_analyzer.extract_cross_repo_patterns.return_value = {}
+
+    with patch.object(
+        script, "check_rate_limit_and_proceed", AsyncMock(return_value=False)
+    ), patch.object(
+        script, "OpentirOrchestrator", return_value=orchestrator
+    ), patch.object(
+        script, "MultiRepositoryAnalyzer", return_value=multi_analyzer
+    ):
+        result = asyncio.run(
+            script.run_comprehensive_workflow_with_fallback(github_token="token")
+        )
+
+    assert result["success"] is True
+    assert result["analysis"]["repositories"] == 1
+    orchestrator.github_client.get_organization_info.assert_not_called()
+    orchestrator.github_client.get_all_repositories.assert_not_called()
