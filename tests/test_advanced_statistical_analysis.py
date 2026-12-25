@@ -7,6 +7,7 @@ from pathlib import Path
 
 import matplotlib
 import pandas as pd
+import pytest
 
 matplotlib.use("Agg")
 
@@ -41,7 +42,7 @@ def test_generate_comprehensive_report_writes_summary(tmp_path):
             "language": {"complexity_score": {"significant": True}},
         },
         "pca_analysis": {"explained_variance_ratio": [0.5, 0.25]},
-        "clustering_analysis": {"optimal_k": 3},
+        "clustering_analysis": {"optimal_clusters": 3},
     }
     viz_files = {"pca_analysis": "/tmp/pca.png", "missing": ""}
 
@@ -77,3 +78,30 @@ def test_run_advanced_analysis_writes_report(tmp_path, monkeypatch):
 
     report = tmp_path / "advanced_analysis_results" / "reports" / "comprehensive_report.md"
     assert report.exists()
+
+
+def test_collect_comprehensive_metrics_handles_docs_only_repos(tmp_path):
+    module = _load_example()
+    repo_dir = tmp_path / "repos" / "all_repos" / "docs-only"
+    repo_dir.mkdir(parents=True)
+    (repo_dir / "README.md").write_text("# Documentation only\n", encoding="utf-8")
+
+    analyzer = module.AdvancedCodeStatistics(output_dir=tmp_path / "out")
+    df = analyzer.collect_comprehensive_metrics(tmp_path / "repos")
+
+    assert df.empty
+
+
+def test_run_advanced_analysis_docs_only_exits_cleanly(tmp_path, monkeypatch, capsys):
+    module = _load_example()
+    repo_dir = tmp_path / "repos" / "all_repos" / "docs-only"
+    repo_dir.mkdir(parents=True)
+    (repo_dir / "README.md").write_text("# Documentation only\n", encoding="utf-8")
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+
+    with pytest.raises(SystemExit):
+        asyncio.run(module.run_advanced_analysis())
+
+    assert "No data collected" in capsys.readouterr().out

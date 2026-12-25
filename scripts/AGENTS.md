@@ -20,7 +20,7 @@ Repo-wide policy: see `../AGENTS.md`.
 | `update_all_repos.py` | Thin orchestrator (argparse + bootstrap + async entry) | `src.main.OpentirOrchestrator` |
 | `comprehensive_workflow.py` | Thin orchestrator (argparse + bootstrap + async entry) | `src.main.OpentirOrchestrator`, `src.multi_repo_analyzer.MultiRepositoryAnalyzer` |
 | `run_with_rate_limit_handling.py` | Thin orchestrator (argparse + bootstrap + async entry) | `src.github_client.GitHubClient`, `src.main.OpentirOrchestrator`, `src.multi_repo_analyzer.MultiRepositoryAnalyzer` |
-| `run_full_analysis.sh` | Bash chain of the two Python workflows above | `scripts/update_all_repos.py`, `scripts/comprehensive_workflow.py` |
+| `run_full_analysis.sh` | Single-pass bash chain of the two Python workflows above | `scripts/update_all_repos.py`, `scripts/comprehensive_workflow.py` |
 
 Run commands: see `README.md`.
 

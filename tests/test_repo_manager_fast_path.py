@@ -104,3 +104,29 @@ def test_cleanup_keep_popular_without_popularity_metadata_preserves_repos(tmp_pa
 
     assert result["removed_repositories"] == 0
     assert repo_dir.exists()
+
+
+def test_cleanup_keep_popular_preserves_repos_missing_from_partial_index(tmp_path):
+    manager = RepositoryManager(tmp_path)
+    manager.setup_repository_structure()
+    all_repos = manager.repos_dir / "all_repos"
+    for name in ("known-popular", "known-normal", "not-in-index"):
+        repo_dir = all_repos / name
+        repo_dir.mkdir(parents=True)
+        (repo_dir / "main.py").write_text("print('hi')\n", encoding="utf-8")
+
+    manager._metadata_index_path.parent.mkdir(parents=True, exist_ok=True)
+    manager._metadata_index_path.write_text(
+        json.dumps({
+            "known-popular": {"language": "python", "stars": 5000, "archived": False},
+            "known-normal": {"language": "python", "stars": 5, "archived": False},
+        }),
+        encoding="utf-8",
+    )
+
+    result = manager.cleanup_repositories(keep_popular=True)
+
+    assert result["removed_repositories"] == 1
+    assert (all_repos / "known-popular").exists()
+    assert not (all_repos / "known-normal").exists()
+    assert (all_repos / "not-in-index").exists()

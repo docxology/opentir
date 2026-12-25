@@ -54,7 +54,8 @@ class OpentirOrchestrator:
     async def execute_complete_workflow(self, 
                                       force_reclone: bool = False,
                                       skip_analysis: bool = False,
-                                      skip_docs: bool = False) -> Dict[str, Any]:
+                                      skip_docs: bool = False,
+                                      skip_clone: bool = False) -> Dict[str, Any]:
         """
         Execute complete Opentir workflow.
         
@@ -68,6 +69,8 @@ class OpentirOrchestrator:
             force_reclone: If True, force re-clone existing repositories (default: False)
             skip_analysis: If True, skip code analysis step (default: False)
             skip_docs: If True, skip documentation generation step (default: False)
+            skip_clone: If True, skip GitHub fetching and cloning and analyze the
+                repositories already present locally (default: False)
         
         Returns:
             Dict containing comprehensive workflow results:
@@ -109,29 +112,50 @@ class OpentirOrchestrator:
         }
         
         try:
-            # Step 1: Fetch organization and repository information
-            self.execution_state["current_step"] = "fetch_info"
-            self.logger.info("📡 Step 1: Fetching organization and repository information...")
-            
-            org_info = await self._execute_step("fetch_org_info", self._fetch_organization_info)
-            repo_info = await self._execute_step("fetch_repo_list", self._fetch_repository_list)
-            
-            workflow_results["steps"]["fetch_info"] = {
-                "organization": org_info,
-                "repositories": repo_info,
-            }
-            
-            # Step 2: Clone all repositories
-            self.execution_state["current_step"] = "clone_repos"
-            self.logger.info("📂 Step 2: Cloning all repositories...")
-            
-            clone_results = await self._execute_step("clone_repositories", 
-                                                   lambda: self.repo_manager.clone_all_repositories(force_reclone))
-            
-            workflow_results["steps"]["clone_repos"] = clone_results
-            
-            if not clone_results.get("success", False):
-                raise Exception("Repository cloning failed")
+            if skip_clone:
+                # Local-only mode: analyze repositories that are already on disk
+                # without touching the GitHub API (used by the rate-limit fallback).
+                self.logger.info("⏭️  Skipping GitHub fetch and clone; using local repositories")
+                local_status = self.repo_manager._get_fast_local_repository_status()
+                org_info = {}
+                workflow_results["steps"]["fetch_info"] = {
+                    "organization": {},
+                    "repositories": {"total_count": local_status["local_count"]},
+                }
+                workflow_results["steps"]["clone_repos"] = {
+                    "success": True,
+                    "total_repositories": local_status["local_count"],
+                    "existing_repositories": local_status["local_count"],
+                    "new_repositories": 0,
+                    "successful_clones": 0,
+                    "failed_clones": 0,
+                    "total_size_mb": 0.0,
+                    "repositories": [],
+                }
+            else:
+                # Step 1: Fetch organization and repository information
+                self.execution_state["current_step"] = "fetch_info"
+                self.logger.info("📡 Step 1: Fetching organization and repository information...")
+                
+                org_info = await self._execute_step("fetch_org_info", self._fetch_organization_info)
+                repo_info = await self._execute_step("fetch_repo_list", self._fetch_repository_list)
+                
+                workflow_results["steps"]["fetch_info"] = {
+                    "organization": org_info,
+                    "repositories": repo_info,
+                }
+                
+                # Step 2: Clone all repositories
+                self.execution_state["current_step"] = "clone_repos"
+                self.logger.info("📂 Step 2: Cloning all repositories...")
+                
+                clone_results = await self._execute_step("clone_repositories", 
+                                                       lambda: self.repo_manager.clone_all_repositories(force_reclone))
+                
+                workflow_results["steps"]["clone_repos"] = clone_results
+                
+                if not clone_results.get("success", False):
+                    raise Exception("Repository cloning failed")
             
             # Step 3: Analyze code (optional)
             if not skip_analysis:

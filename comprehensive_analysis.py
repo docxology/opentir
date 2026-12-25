@@ -152,6 +152,8 @@ class ComprehensiveAnalyzer:
         scaled_data = scaler.fit_transform(cluster_data)
         
         k_range = range(2, min(11, len(df) // 2))
+        if len(k_range) == 0:
+            return {'error': 'Insufficient data for clustering'}
         silhouette_scores = []
         
         for k in k_range:
