@@ -1,0 +1,23 @@
+name: Manuscript sources check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  manuscript-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate manuscript source files
+        run: |
+          test -f docs/manuscript/config.yaml
+          test -f docs/manuscript/README.md
+          test -f docs/manuscript/references.bib
+          grep -q '^files:' docs/manuscript/config.yaml || grep -q 'files:' docs/manuscript/config.yaml
