@@ -28,7 +28,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
-import yaml
+try:
+    import yaml
+except ImportError:  # lightweight stdlib-only fallback for minimal manuscript validation
+    yaml = None  # type: ignore[assignment]
 
 MANUSCRIPT_DIR = Path("docs/manuscript")
 DEFAULT_OUTPUT_DIR = Path("output/manuscript")
@@ -58,7 +61,11 @@ def manuscript_dir(root: Path) -> Path:
 def load_config(root: Path) -> dict[str, object]:
     """Load ``docs/manuscript/config.yaml`` and return its mapping."""
     config_path = manuscript_dir(root) / "config.yaml"
-    data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    text = config_path.read_text(encoding="utf-8")
+    if yaml is not None:
+        data = yaml.safe_load(text)
+    else:
+        data = minimal_yaml_load(text)
     if not isinstance(data, dict):
         raise ValueError("docs/manuscript/config.yaml must contain a mapping")
     return data
@@ -107,7 +114,7 @@ def validate_manuscript(root: Path) -> list[dict[str, str]]:
         return checks
     try:
         config = load_config(root)
-    except (OSError, ValueError, yaml.YAMLError) as error:
+    except Exception as error:
         checks.append(_check("manuscript.config.parse", "required", False, f"cannot parse config.yaml: {error}"))
         return checks
 
@@ -341,3 +348,184 @@ def check_manuscript(root: Path, output_dir: Path | None = None) -> list[dict[st
     bad = [name for name, digest in outputs.items() if not (out / name).is_file() or _sha256(out / name) != digest]
     checks.append(_check("manuscript.render.outputs", "required", not bad, ", ".join(bad) or "outputs match manifest"))
     return checks
+
+
+import re
+
+
+def _strip_comment(line: str) -> str:
+    in_single = in_double = False
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            if i == 0 or line[i - 1] != "\\":
+                in_double = not in_double
+        elif ch == "#" and not in_single and not in_double and (i == 0 or line[i - 1].isspace()):
+            return line[:i].rstrip()
+        i += 1
+    return line.rstrip()
+
+
+def _scalar(raw: str) -> object:
+    s = raw.strip()
+    if not s:
+        return None
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"":
+        inner = s[1:-1]
+        if s[0] == '"':
+            inner = inner.replace('\\"', '"').replace("\\n", "\n").replace("\\\\", "\\")
+        else:
+            inner = inner.replace("''", "'")
+        return inner
+    if s.startswith("[") and s.endswith("]"):
+        inner = s[1:-1].strip()
+        if not inner:
+            return []
+        parts, buf, quote, depth = [], [], "", 0
+        for ch in inner:
+            if quote:
+                buf.append(ch)
+                if ch == quote:
+                    quote = ""
+            elif ch in "'\"":
+                quote = ch
+                buf.append(ch)
+            elif ch in "[{":
+                depth += 1
+                buf.append(ch)
+            elif ch in "]}":
+                depth -= 1
+                buf.append(ch)
+            elif ch == "," and depth == 0:
+                parts.append(_scalar("".join(buf)))
+                buf = []
+            else:
+                buf.append(ch)
+        if buf:
+            parts.append(_scalar("".join(buf)))
+        return parts
+    if s in ("null", "Null", "NULL", "~"):
+        return None
+    if s in ("true", "True", "TRUE"):
+        return True
+    if s in ("false", "False", "FALSE"):
+        return False
+    if re.fullmatch(r"-?\d+", s):
+        return int(s)
+    if re.fullmatch(r"-?\d+\.\d+", s):
+        return float(s)
+    return s
+
+
+def _parse_block(raw_lines: list[tuple[int, str]], index: int, indent: int) -> tuple[object, int]:
+    # collect lines belonging to block at this indent
+    result: object = None
+    first = True
+    while index < len(raw_lines):
+        ind, content = raw_lines[index]
+        if ind < indent:
+            break
+        if ind > indent:
+            # unexpected deeper line; skip
+            index += 1
+            continue
+        if isinstance(result, list) and not (content.startswith("- ") or content == "-"):
+            break
+        if content.startswith("- ") or content == "-":
+            if first:
+                result = []
+                first = False
+            item_text = content[1:].strip()
+            index += 1
+            if not item_text:
+                child, index = _parse_block(raw_lines, index, _next_indent(raw_lines, index, indent))
+                result.append(child)  # type: ignore[union-attr]
+            elif ":" in item_text and not item_text.startswith(("'", '"', "[", "{")):
+                key, _, val = item_text.partition(":")
+                item: dict[str, object] = {}
+                if val.strip():
+                    item[key.strip()] = _scalar(val)
+                else:
+                    child_indent = _next_indent(raw_lines, index, indent)
+                    if index < len(raw_lines) and raw_lines[index][0] > indent:
+                        child, index = _parse_block(raw_lines, index, child_indent)
+                        item[key.strip()] = child
+                    else:
+                        item[key.strip()] = None
+                # absorb following lines with indent > current into same mapping item
+                while index < len(raw_lines) and raw_lines[index][0] > indent:
+                    child_ind, child_content = raw_lines[index]
+                    if child_content.startswith("- "):
+                        break
+                    k, _, v = child_content.partition(":")
+                    index += 1
+                    if v.strip():
+                        item[k.strip()] = _scalar(v)
+                    else:
+                        if index < len(raw_lines) and raw_lines[index][0] > child_ind:
+                            child, index = _parse_block(raw_lines, index, raw_lines[index][0])
+                            item[k.strip()] = child
+                        else:
+                            item[k.strip()] = None
+                result.append(item)  # type: ignore[union-attr]
+            else:
+                result.append(_scalar(item_text))  # type: ignore[union-attr]
+            continue
+        # mapping entry
+        if first:
+            result = {}
+            first = False
+        if not isinstance(result, dict):
+            break
+        key, sep, val = content.partition(":")
+        if not sep:
+            index += 1
+            continue
+        key = key.strip().strip("'\"")
+        v = val.strip()
+        index += 1
+        if v in ("|", ">", "|-", ">-", "|+", ">+"):
+            block_indent = _next_indent(raw_lines, index, indent)
+            chunks = []
+            while index < len(raw_lines) and raw_lines[index][0] > indent:
+                chunks.append(raw_lines[index][1])
+                index += 1
+            joined = ("\n" if v.startswith("|") else " ").join(chunks)
+            result[key] = joined
+        elif v:
+            result[key] = _scalar(v)
+        else:
+            if index < len(raw_lines) and (
+                raw_lines[index][0] > indent
+                or (raw_lines[index][0] == indent and (raw_lines[index][1].startswith("- ") or raw_lines[index][1] == "-"))
+            ):
+                child, index = _parse_block(raw_lines, index, raw_lines[index][0])
+                result[key] = child
+            else:
+                result[key] = None
+    return result if result is not None else {}, index
+
+
+def _next_indent(lines: list[tuple[int, str]], index: int, current: int) -> int:
+    if index < len(lines) and lines[index][0] > current:
+        return lines[index][0]
+    return current + 2
+
+
+def minimal_yaml_load(text: str) -> object:
+    raw_lines: list[tuple[int, str]] = []
+    for line in text.splitlines():
+        stripped = _strip_comment(line)
+        if not stripped.strip():
+            continue
+        if stripped.lstrip().startswith("---") or stripped.lstrip().startswith("%YAML"):
+            continue
+        indent = len(stripped) - len(stripped.lstrip(" "))
+        raw_lines.append((indent, stripped.strip()))
+    if not raw_lines:
+        return None
+    value, _ = _parse_block(raw_lines, 0, raw_lines[0][0])
+    return value
