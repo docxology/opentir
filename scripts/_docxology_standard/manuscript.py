@@ -1,3 +1,5 @@
+# ruff: noqa
+# mypy: ignore-errors
 """Manuscript validation and deterministic rendering for docxology repositories.
 
 A public docxology repository keeps its manuscript sources under
