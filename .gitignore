@@ -198,3 +198,12 @@ config.json
 !/docs/examples/
 !/docs/manuscript/
 !/docs/manuscript/config.yaml
+# Standard compliance documentation surfaces (see docs/repository-standard.md)
+!/docs/documentation-index.md
+!/docs/repository-standard.md
+!/docs/verification.md
+!/docs/guides/
+!/docs/releases/
+!/docs/api/
+!/codemeta.json
+!/compliance_profile.yaml

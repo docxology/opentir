@@ -1,0 +1,17 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "name": "compliance-opentir-docs",
+  "description": "Opentir extracts source metadata from local repository checkouts and produces JSON analysis and MkDocs documentation. It uses Python's abstract syntax tree for Python source and pattern-based extraction for some other languages.",
+  "version": "1.1.0",
+  "license": "https://spdx.org/licenses/Apache-2.0",
+  "codeRepository": "https://github.com/docxology/compliance-opentir-docs",
+  "author": [
+    {
+      "@type": "Person",
+      "givenName": "Daniel Ari",
+      "familyName": "Friedman"
+    }
+  ],
+  "dateCreated": "2026-12-26"
+}
