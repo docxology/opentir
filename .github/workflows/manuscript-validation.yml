@@ -19,5 +19,5 @@ jobs:
           python-version: "3.12"
       - name: Validate manuscript sources and rendered hashes
         run: |
-          python scripts/render_manuscript.py --root . --output-dir "$RUNNER_TEMP/manuscript-render" --formats md
-          python scripts/render_manuscript.py --root . --output-dir "$RUNNER_TEMP/manuscript-render" --check
+          python .github/checks/render_manuscript.py --root . --output-dir "$RUNNER_TEMP/manuscript-render" --formats md
+          python .github/checks/render_manuscript.py --root . --output-dir "$RUNNER_TEMP/manuscript-render" --check
