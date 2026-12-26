@@ -9,3 +9,4 @@ authors:
 repository-code: "https://github.com/docxology/opentir"
 abstract: "Source analysis and documentation toolkit for GitHub ecosystems: local repository management, Python/JavaScript/TypeScript/Java/Go extraction, cross-repository metrics, and offline MkDocs reports."
 license: Apache-2.0
+version: 1.1.0

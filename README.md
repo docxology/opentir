@@ -12,3 +12,7 @@ output and its scope.
 See the [changelog](CHANGELOG.md) for release history and
 [CITATION.cff](CITATION.cff) for attribution. Licensed under
 [Apache 2.0](LICENSE).
+
+## Repository standard
+
+- Run the test suite as described in [docs/verification.md](docs/verification.md).

@@ -1,4 +1,5 @@
 paper:
+  version: "1.1.0"
   title: "Opentir"
   subtitle: "A Local Worked Example of Static Source Extraction"
   description: "A bounded demonstration of Python syntax extraction and offline documentation generation."
@@ -28,3 +29,10 @@ render:
     docx: false
     epub: false
     slides: false
+
+files:
+  - "00_abstract.md"
+  - "01_method.md"
+  - "02_example.md"
+  - "03_limits.md"
+  - "99_references.md"
