@@ -17,7 +17,7 @@ with open(os.path.join(this_directory, 'requirements.txt'), encoding='utf-8') as
 
 setup(
     name="opentir",
-    version="1.1.0",
+    version="2026.12.29",
     author="Opentir Contributors",
     author_email="contributors@opentir.org",
     description="A comprehensive toolkit for working with Palantir's open source ecosystem",

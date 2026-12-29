@@ -1,4 +1,4 @@
-# API index — compliance-opentir-docs
+# API index — opentir
 
 Generated-by-hand starting point; refine with the repository's real public API.
 
