@@ -24,6 +24,12 @@
   transitively through `mkdocs`. Both need `uv lock` plus a full test run, which
   does not fit a documentation-only maintenance pass on slow storage.
 
+## [2026.12.29] (planned)
+
+### Changed
+
+- Use calendar versions in the form `YYYY.MM.DD`, with an optional same-day revision. Earlier release identifiers remain unchanged.
+
 ## 1.1.0 - 2026-10-14
 
 - Add a locked uv project, Python 3.12 development binding, Python 3.10 minimum,

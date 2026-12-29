@@ -8,7 +8,7 @@ This package provides tools for:
 - Creating organized project structures
 """
 
-__version__ = "1.1.0"
+__version__ = "2026.12.29"
 __author__ = "Opentir Contributors"
 __license__ = "Apache 2.0"
 

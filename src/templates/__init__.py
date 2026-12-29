@@ -1,3 +1,3 @@
 # Templates package for Opentir documentation generation
 
-__version__ = "1.1.0"
+__version__ = "2026.12.29"

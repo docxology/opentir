@@ -2332,6 +2332,7 @@ wheels = [
 
 [[package]]
 name = "opentir"
+version = "2026.12.29"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

@@ -1,4 +1,4 @@
-# Documentation index — compliance-opentir-docs
+# Documentation index — opentir
 
 | Document | Purpose |
 | --- | --- |
