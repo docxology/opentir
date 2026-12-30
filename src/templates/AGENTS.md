@@ -4,13 +4,9 @@
 
 ## What this is
 
-Markdown templates consumed by `src/docs_generator.py` when rendering the
-generated documentation site: `main_index.md` (index page),
-`repository_detail.md` (per-repo page), `functionality_matrix.md` (function
-catalog table). `__init__.py` makes the directory importable.
-
-## Layout (verified by direct listing, 2026-08-29)
-
-```
-__init__.py, functionality_matrix.md, main_index.md, repository_detail.md
-```
+The [documentation generator](../docs_generator.py) loads Jinja inputs from
+`*.md.j2`. Keep the `.md` names at the loader boundary and in copies made
+for callers. Relative links in templates resolve from the generated pages.
+Run [the local walkthrough](../../docs/local-analysis.md) to verify the
+resulting MkDocs site. Keep both the wheel and source distribution populated
+with the same templates.

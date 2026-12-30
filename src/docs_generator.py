@@ -15,6 +15,20 @@ from .config import config, DOCS_TEMPLATE_STRUCTURE
 from .utils import Logger, FileUtils, format_bytes, format_duration, sanitize_filename
 from .code_analyzer import RepositoryAnalysis, CodeElement
 
+class _MarkdownLoader(FileSystemLoader):
+    """Resolve logical Markdown names against the packaged Jinja sources."""
+
+    def get_source(self, environment, template):
+        return super().get_source(environment, f"{template}.j2")
+
+    def list_templates(self) -> list[str]:
+        return [
+            name.removesuffix(".j2")
+            for name in super().list_templates()
+            if name.endswith(".md.j2")
+        ]
+
+
 class DocumentationGenerator:
     """
     Comprehensive documentation generator for Palantir ecosystem analysis.
@@ -33,15 +47,15 @@ class DocumentationGenerator:
         # Setup Jinja2 template environment
         template_dir = Path(__file__).parent / "templates"
         self.jinja_env = Environment(
-            loader=FileSystemLoader(str(template_dir)),
+            loader=_MarkdownLoader(str(template_dir)),
             autoescape=False
         )
         
-        # Initialize template directory if it doesn't exist
+        # Load every required resource before generating any pages.
         self._setup_templates()
     
     def _setup_templates(self) -> None:
-        """Setup template directory with default templates."""
+        """Check the bundled templates against the generator’s logical names."""
         for name in (
             "main_index.md", "repository_detail.md", "functionality_matrix.md",
             "language_index.md", "category_index.md", "api_methods.md",
@@ -460,10 +474,8 @@ class DocumentationGenerator:
         """Copy bundled templates into a caller-owned directory without overwriting."""
         source_dir = Path(__file__).parent / "templates"
         template_dir.mkdir(parents=True, exist_ok=True)
-        for source in source_dir.glob("*.md"):
-            if source.name in {"AGENTS.md", "README.md"}:
-                continue
-            destination = template_dir / source.name
+        for source in source_dir.glob("*.md.j2"):
+            destination = template_dir / source.stem
             if not destination.exists():
                 shutil.copyfile(source, destination)
         destination = template_dir / "mkdocs.yml"

@@ -17,7 +17,7 @@ docs generator):
   `repos/`.
 - `code_analyzer.py` — multi-language function/class/complexity extraction.
 - `multi_repo_analyzer.py` — cross-repo statistics; writes `multi_repo_analysis/`.
-- `docs_generator.py` — renders `src/templates/*.md` into generated docs.
+- `docs_generator.py` — renders `src/templates/*.md.j2` into generated docs.
 - `config.py` — paths/tokens/logging config (env + `.env.example`).
 - `utils.py` — logging/helpers.
 

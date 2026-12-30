@@ -3,6 +3,7 @@ Tests for documentation generator functionality.
 """
 
 import pytest
+import re
 import json
 import tempfile
 from pathlib import Path
@@ -335,6 +336,36 @@ class TestDocumentationGenerator:
         assert "functionality_matrix" in result
         assert "api_reference" in result
         assert "generation_summary" in result
+
+        root = docs_generator.docs_dir.resolve()
+        first = "repositories/test-repo-1.md"
+        second = "repositories/test-repo-2.md"
+        expected = {
+            "index.md": {
+                first, second,
+                "repositories/index.md",
+                "analysis/functionality_matrix.md",
+                "api_reference/methods/index.md",
+                "analysis/metrics.md",
+            },
+            "repositories/by_language/python.md": {first},
+            "repositories/by_language/java.md": {second},
+            "repositories/by_category/low_activity.md": {first},
+            "repositories/by_category/medium_activity.md": {second},
+            "repositories/by_category/high_activity.md": set(),
+            "repositories/by_category/archived.md": set(),
+        }
+        for name, wanted in expected.items():
+            page = root / name
+            source = page.read_text(encoding="utf-8")
+            assert source.strip()
+            links = re.findall(r"\]\(([^)]+)\)", source)
+            targets = set()
+            for link in links:
+                target = (page.parent / link).resolve()
+                assert target.is_relative_to(root) and target.is_file(), (page, link)
+                targets.add(target.relative_to(root).as_posix())
+            assert targets == wanted, name
     
     def test_generate_summary_stats(self, docs_generator, mock_analyses):
         """Test summary statistics generation."""
@@ -361,6 +392,19 @@ class TestTemplateCreation:
             docs_gen = DocumentationGenerator()
             docs_gen._create_default_templates(template_dir)
             
+            templates = docs_gen.jinja_env.list_templates()
+            assert len(templates) == 10
+            assert {path.name for path in template_dir.glob("*.md")} == set(templates)
+            for name in templates:
+                assert name.endswith(".md")
+                source, _, _ = docs_gen.jinja_env.loader.get_source(docs_gen.jinja_env, name)
+                assert (template_dir / name).read_text(encoding="utf-8") == source
+
+            owned = template_dir / "main_index.md"
+            owned.write_text("Keep my changes", encoding="utf-8")
+            docs_gen._create_default_templates(template_dir)
+            assert owned.read_text(encoding="utf-8") == "Keep my changes"
+
             # Check that templates were created
             expected_templates = [
                 "main_index.md",

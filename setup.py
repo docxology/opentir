@@ -25,7 +25,7 @@ setup(
     long_description_content_type="text/markdown",
     url="https://github.com/docxology/opentir",
     packages=find_packages(include=["src", "src.*"]),
-    package_data={"src.templates": ["*.md"]},
+    package_data={"src.templates": ["*.md", "*.md.j2"]},
     exclude_package_data={"": ["AGENTS.md", "*.yml"]},
     classifiers=[
         "Development Status :: 4 - Beta",
