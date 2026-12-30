@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased - 2026-10-25
+## Unreleased
+
+- Remove four unused template sections from the technical note. Check that the
+  numbered sources match the reading order in the configuration and guide.
+
+- Ship Jinja inputs as `.md.j2` resources. Keep the existing Markdown names
+  for the loader and copied templates. Verify links in the generated pages.
+
+### 2026-10-25
 
 - Remove dead imports: the unused networkx/plotly/orchestrator imports in
   `examples/advanced_statistical_analysis.py` (the example imported `networkx`,

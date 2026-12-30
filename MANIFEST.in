@@ -1,4 +1,4 @@
 include README.md requirements.txt LICENSE
-recursive-include src/templates *.md
+recursive-include src/templates *.md *.md.j2
 global-exclude AGENTS.md
 exclude src/templates/*.yml
