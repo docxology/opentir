@@ -446,12 +446,7 @@ def multi_analysis(force, output_dir):
     logger.info("Starting comprehensive multi-repository analysis...")
     
     try:
-        # Initialize multi-repo analyzer
-        analyzer = MultiRepositoryAnalyzer()
-        
-        if output_dir:
-            analyzer.output_dir = Path(output_dir)
-            analyzer.output_dir.mkdir(parents=True, exist_ok=True)
+        analyzer = MultiRepositoryAnalyzer(output_dir=Path(output_dir) if output_dir else None)
         
         click.echo("🔍 Step 1: Analyzing all repositories...")
         # Analyze all repositories
