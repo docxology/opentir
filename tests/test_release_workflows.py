@@ -66,6 +66,30 @@ def test_cli_fails_when_configuration_is_invalid(tmp_path):
     assert "Invalid configuration" in result.stderr
 
 
+@pytest.mark.parametrize("hidden_only", [False, True])
+def test_empty_batch_does_not_replace_analysis_reports(tmp_path, hidden_only):
+    repositories = tmp_path / "repos" / "all_repos"
+    repositories.mkdir(parents=True)
+    if hidden_only:
+        (repositories / ".ignored").mkdir()
+
+    output = tmp_path / "analysis"
+    output.mkdir()
+    previous = {
+        "all_analyses.json": b"[{\"repo_name\": \"prior\"}]\n",
+        "functionality_matrix.json": b'{"prior": true}\n',
+    }
+    for filename, data in previous.items():
+        (output / filename).write_bytes(data)
+
+    result = run_cli(tmp_path, "analyze", "--output-dir", str(output))
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "No repositories were successfully analyzed." in result.stderr
+    assert "Analyzed 0 repositories" not in result.stdout
+    assert {path.name: path.read_bytes() for path in output.iterdir()} == previous
+
+
 def test_analysis_fails_when_repository_is_a_file(tmp_path):
     repository = tmp_path / "source.py"
     repository.write_text("print(1)", encoding="utf-8")
