@@ -202,11 +202,11 @@ def analyze(repo_path, output_dir):
     try:
         analyzer = CodeAnalyzer()
         output_path = Path(output_dir) if output_dir else config.base_dir / "analysis_results"
-        output_path.mkdir(parents=True, exist_ok=True)
         
         if repo_path:
             # Analyze single repository
             repo_analysis = analyzer.analyze_repository(Path(repo_path))
+            output_path.mkdir(parents=True, exist_ok=True)
             
             result_file = output_path / f"{repo_analysis.repo_name}_analysis.json"
             with open(result_file, 'w') as f:
@@ -240,10 +240,14 @@ def analyze(repo_path, output_dir):
                         except Exception as e:
                             logger.warning(f"Failed to analyze {repo_dir.name}: {e}")
             
+            if not analyses:
+                raise click.ClickException("No repositories were successfully analyzed.")
+            
             # Generate functionality matrix
             functionality_matrix = analyzer.generate_functionality_matrix(analyses)
             
             # Save results
+            output_path.mkdir(parents=True, exist_ok=True)
             analyses_file = output_path / "all_analyses.json"
             matrix_file = output_path / "functionality_matrix.json"
             
